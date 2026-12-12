@@ -13,3 +13,5 @@ Build from reader/ with Go 1.23+ on Linux:
 
     go test ./...
     GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o Dakoku-Check.exe .
+
+新版 Dakoku-Retap.exe 读到 OK 2 后请移开卡片，待提示再放回同一张卡。OK 3 表示两次独立贴卡编号一致。E9 是读卡器错误，E10 未检测到移开，E11 重刷编号不一致。仅在内存中比较，不显示编号。

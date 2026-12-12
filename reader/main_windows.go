@@ -64,44 +64,83 @@ func run() error {
 		return err
 	}
 	connect := dll.NewProc("SCardConnectW")
-	var card uintptr
-	var protocol uint32
-	for i := 0; i < 240; i++ {
-		rc, _, _ = connect.Call(ctx, uintptr(unsafe.Pointer(reader)), 2, 3, uintptr(unsafe.Pointer(&card)), uintptr(unsafe.Pointer(&protocol)))
-		if rc == 0 {
-			break
-		}
-		if uint32(rc) != 0x8010000c && uint32(rc) != 0x80100069 {
-			return fmt.Errorf("E4 接続エラー / 卡片连接失败 %08X", uint32(rc))
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	if rc != 0 {
-		return fmt.Errorf("E5 カード未検出 / 60 秒内未检测到卡片")
-	}
-	defer dll.NewProc("SCardDisconnect").Call(card, 0)
-	// PC/SC GET DATA for contactless identifier only.
-	cmd := [5]byte{0xff, 0xca, 0, 0, 0}
-	pci := [2]uint32{protocol, 8}
-	var response [258]byte
-	var first []byte
-	for i := 0; i < 2; i++ {
-		size := uint32(len(response))
-		rc, _, _ = dll.NewProc("SCardTransmit").Call(card, uintptr(unsafe.Pointer(&pci)), uintptr(unsafe.Pointer(&cmd)), uintptr(len(cmd)), 0, uintptr(unsafe.Pointer(&response)), uintptr(unsafe.Pointer(&size)))
-		if rc != 0 {
-			return fmt.Errorf("E6 読み取りエラー / 读取失败 %08X", uint32(rc))
-		}
-		id, err := parseID(response[:size])
-		if err != nil {
-			return fmt.Errorf("E7 番号取得失敗 / 无法读取编号 %w", err)
-		}
-		if i == 0 {
-			first = bytes.Clone(id)
+	read := func() ([]byte, error) {
+		var card uintptr
+		var protocol uint32
+		for i := 0; i < 240; i++ {
+			rc, _, _ = connect.Call(ctx, uintptr(unsafe.Pointer(reader)), 2, 3, uintptr(unsafe.Pointer(&card)), uintptr(unsafe.Pointer(&protocol)))
+			if rc == 0 {
+				break
+			}
+			if uint32(rc) != 0x8010000c && uint32(rc) != 0x80100069 {
+				return nil, fmt.Errorf("E4 接続エラー / 卡片连接失败 %08X", uint32(rc))
+			}
 			time.Sleep(250 * time.Millisecond)
-		} else if !bytes.Equal(first, id) {
-			return fmt.Errorf("E8 番号不一致 / 两次读取不一致")
 		}
+		if rc != 0 {
+			return nil, fmt.Errorf("E5 カード未検出 / 60 秒内未检测到卡片")
+		}
+		defer dll.NewProc("SCardDisconnect").Call(card, 0)
+		// PC/SC GET DATA for contactless identifier only.
+		cmd := [5]byte{0xff, 0xca, 0, 0, 0}
+		pci := [2]uint32{protocol, 8}
+		var response [258]byte
+		var first []byte
+		for i := 0; i < 2; i++ {
+			size := uint32(len(response))
+			rc, _, _ = dll.NewProc("SCardTransmit").Call(card, uintptr(unsafe.Pointer(&pci)), uintptr(unsafe.Pointer(&cmd)), uintptr(len(cmd)), 0, uintptr(unsafe.Pointer(&response)), uintptr(unsafe.Pointer(&size)))
+			if rc != 0 {
+				return nil, fmt.Errorf("E6 読み取りエラー / 读取失败 %08X", uint32(rc))
+			}
+			id, err := parseID(response[:size])
+			if err != nil {
+				return nil, fmt.Errorf("E7 番号取得失敗 / 无法读取编号 %w", err)
+			}
+			if i == 0 {
+				first = bytes.Clone(id)
+				time.Sleep(250 * time.Millisecond)
+			} else if !bytes.Equal(first, id) {
+				return nil, fmt.Errorf("E8 番号不一致 / 两次读取不一致")
+			}
+		}
+		return first, nil
+	}
+	first, err := read()
+	if err != nil {
+		return err
 	}
 	fmt.Printf("OK 2  読み取り成功 / 读卡成功 (%d bytes)\n", len(first))
+	fmt.Println("カードを離してください / 请拿开卡片，等下一条提示")
+	empty := 0
+	for i := 0; i < 240; i++ {
+		time.Sleep(250 * time.Millisecond)
+		var card uintptr
+		var protocol uint32
+		rc, _, _ = connect.Call(ctx, uintptr(unsafe.Pointer(reader)), 2, 3, uintptr(unsafe.Pointer(&card)), uintptr(unsafe.Pointer(&protocol)))
+		switch uint32(rc) {
+		case 0:
+			dll.NewProc("SCardDisconnect").Call(card, 0)
+			empty = 0
+		case 0x8010000c, 0x80100069:
+			empty++
+		default:
+			return fmt.Errorf("E9 リーダーエラー / 读卡器错误 %08X", uint32(rc))
+		}
+		if empty >= 3 {
+			break
+		}
+	}
+	if empty < 3 {
+		return fmt.Errorf("E10 カードを離してください / 未检测到卡片移开，请重试")
+	}
+	fmt.Println("同じカードを置いてください / 请再放回同一张卡")
+	second, err := read()
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(first, second) {
+		return fmt.Errorf("E11 番号不一致 / 重刷编号不同，请确认使用同一张卡")
+	}
+	fmt.Println("OK 3  再確認成功 / 两次刷卡编号一致")
 	return nil
 }
