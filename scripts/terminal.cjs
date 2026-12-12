@@ -17,5 +17,6 @@ ${fs.readFileSync("app/style.css", "utf8")}
 form input,form button{width:100%;font:inherit;font-size:24px;border-radius:12px;padding:16px}
 form input{border:2px solid #65868b;margin-bottom:16px}
 header button{font-size:17px}
+${fs.readFileSync("reader/admin.css", "utf8")}
 </style><div id="app"></div><script>${js}</script></html>`,
 );

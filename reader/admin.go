@@ -1,0 +1,170 @@
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"os"
+	"regexp"
+	"sort"
+	"sync"
+	"time"
+)
+
+type adminAccess struct {
+	mu               sync.Mutex
+	token            string
+	expires, blocked time.Time
+	failures         int
+}
+type event struct{ Time, Action string }
+type employee struct {
+	Name, State, Last string
+	Events            []event
+}
+type report struct {
+	Today, Day, Updated string
+	People              []*employee
+}
+
+func summary(d Data, day string, now time.Time) report {
+	now = now.In(jst)
+	today := now.Format(time.DateOnly)
+	if day == "" {
+		day = today
+	}
+	out := report{today, day, now.Format(time.TimeOnly), []*employee{}}
+	index := map[string]*employee{}
+	for key, name := range d.Names {
+		e := &employee{Name: name, State: "未打刻", Events: []event{}}
+		index[key] = e
+		out.People = append(out.People, e)
+	}
+	sort.Slice(out.People, func(i, j int) bool { return out.People[i].Name < out.People[j].Name })
+	for _, p := range d.Records {
+		e := index[p.Key]
+		if e == nil || p.Action < 0 || p.Action >= len(labels) {
+			continue
+		}
+		at := p.At.In(jst)
+		date := at.Format(time.DateOnly)
+		if date > day {
+			continue
+		}
+		if date == day {
+			e.Events = append(e.Events, event{at.Format(time.TimeOnly), labels[p.Action]})
+		}
+		if date < day && p.Action == 1 {
+			e.State = "未打刻"
+			e.Last = ""
+			continue
+		}
+		e.State = []string{"勤務中", "退勤済み", "休憩中", "勤務中"}[p.Action]
+		e.Last = at.Format("01/02 15:04:05") + " " + labels[p.Action]
+	}
+	return out
+}
+
+var pinPattern = regexp.MustCompile("^[0-9]{6}$")
+
+func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Op, Pin, Token, Day string }
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q) != nil {
+		http.Error(w, "invalid", 400)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	reply := json.NewEncoder(w)
+	fail := func(code int, msg string) { w.WriteHeader(code); reply.Encode(map[string]string{"Error": msg}) }
+	a := &t.admin
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now()
+	switch q.Op {
+	case "check", "setup", "login":
+		path := t.path + ".admin"
+		stored, err := os.ReadFile(path)
+		fresh := os.IsNotExist(err)
+		if !fresh && (err != nil || len(stored) != 48) {
+			fail(500, "管理設定を読み込めません")
+			return
+		}
+		if q.Op == "check" {
+			reply.Encode(map[string]bool{"Setup": fresh})
+			return
+		}
+		if fresh != (q.Op == "setup") {
+			fail(409, "画面を開き直してください")
+			return
+		}
+		if now.Before(a.blocked) {
+			fail(429, "1分後にお試しください")
+			return
+		}
+		if !pinPattern.MatchString(q.Pin) {
+			fail(400, "数字6桁を入力してください")
+			return
+		}
+		if fresh {
+			stored = make([]byte, 48)
+			rand.Read(stored[:16])
+		}
+		hash, err := pbkdf2.Key(sha256.New, q.Pin, stored[:16], 600000, 32)
+		if err != nil {
+			fail(500, "認証できません")
+			return
+		}
+		if fresh {
+			f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				fail(500, "設定を保存できません")
+				return
+			}
+			copy(stored[16:], hash)
+			_, err = f.Write(stored)
+			if closeErr := f.Close(); err != nil || closeErr != nil {
+				fail(500, "設定を保存できません")
+				return
+			}
+		} else if !hmac.Equal(stored[16:], hash) {
+			a.failures++
+			if a.failures >= 5 {
+				a.blocked = now.Add(time.Minute)
+				a.failures = 0
+			}
+			fail(401, "PINが違います")
+			return
+		}
+		a.failures = 0
+		a.token = rand.Text()
+		a.expires = now.Add(5 * time.Minute)
+		reply.Encode(map[string]string{"Token": a.token})
+		return
+	}
+	if a.token == "" || !hmac.Equal([]byte(q.Token), []byte(a.token)) || !now.Before(a.expires) {
+		fail(401, "再ログインしてください")
+		return
+	}
+	if q.Op == "logout" {
+		a.token = ""
+		reply.Encode(true)
+		return
+	}
+	if q.Op != "report" {
+		fail(400, "invalid")
+		return
+	}
+	if q.Day != "" {
+		if _, err := time.Parse(time.DateOnly, q.Day); err != nil || q.Day > now.In(jst).Format(time.DateOnly) {
+			fail(400, "日付を確認してください")
+			return
+		}
+	}
+	t.mu.Lock()
+	data := t.data // process replaces Names on registration and only appends records.
+	t.mu.Unlock()
+	reply.Encode(summary(data, q.Day, now))
+}

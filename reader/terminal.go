@@ -27,6 +27,8 @@ type Data struct {
 }
 type Terminal struct {
 	mu         sync.Mutex
+	readerLock sync.Mutex
+	admin      adminAccess
 	path, host string
 	data       Data
 	scan       func(context.Context) ([]byte, error)
@@ -175,8 +177,12 @@ func (t *Terminal) handler(page []byte) http.HandlerFunc {
 			w.Write(page)
 			return
 		}
-		if r.Method != "POST" || r.URL.Path != "/tap" || r.Header.Get("Origin") != "http://"+t.host || r.Header.Get("Content-Type") != "application/json" {
+		if r.Method != "POST" || (r.URL.Path != "/tap" && r.URL.Path != "/admin") || r.Header.Get("Origin") != "http://"+t.host || r.Header.Get("Content-Type") != "application/json" {
 			http.Error(w, "禁止", 403)
+			return
+		}
+		if r.URL.Path == "/admin" {
+			t.adminRequest(w, r)
 			return
 		}
 		var req Request
@@ -186,11 +192,11 @@ func (t *Terminal) handler(page []byte) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		reply := json.NewEncoder(w)
-		if !t.mu.TryLock() {
+		if !t.readerLock.TryLock() {
 			reply.Encode(Result{Error: "別の画面で読み取り中です"})
 			return
 		}
-		defer t.mu.Unlock()
+		defer t.readerLock.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
 		id, err := t.scan(ctx)
@@ -202,6 +208,8 @@ func (t *Terminal) handler(page []byte) http.HandlerFunc {
 			reply.Encode(Result{Error: "時間切れです"})
 			return
 		}
+		t.mu.Lock()
+		defer t.mu.Unlock()
 		reply.Encode(t.process(req, id))
 	}
 }

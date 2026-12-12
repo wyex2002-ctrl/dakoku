@@ -50,3 +50,8 @@
 
 用户确认 RC-S300 同一空白卡移开重刷 OK 3，7 字节编号一致，不能由此推定卡型或唯一性。新增 reader/ 终端构建模式和 scripts/terminal.cjs。双击 Dakoku-Trial.exe 后本机浏览器登记测试名，再先选动作后贴卡。未登记、重复登记、非法顺序和预先留卡均拒绝。详见 reader/TRIAL.txt。仅本机 JSON 存储，云端仍为模拟版。临时下载 /Dakoku-Trial.zip 需每次重新部署时生成。
 Go 4 项、Windows vet、x64 交叉编译、npm test 2 项、离线生成、Next 构建、ZIP 下载校验通过。Chromium 使用模拟读卡器与真实 Go 处理器验证登记、四种动作及重复出勤。待用户在 Windows 11 验证自动开页、实体卡登记与实际出勤。无管理员鉴权，仅用于测试。
+
+## 2026-12-12 · 实体终端管理页
+
+用户确认 Windows 版已成功登记两张卡，希望看到考勤状态。沿用原 Windows 用户的 trial.json，不迁移数据。reader/Admin.jsx 和 admin.go 增加只读日文管理页、6 位 PIN 首次设置、5 分钟会话、当日/历史查询、状态筛选和 5 秒自动更新。PIN 校验数据另存 trial.json.admin。登记功能和本机文件不受此 PIN 保护。历史按当前名单和当日结束状态显示，未退勤可跨日。新构建需 Go 1.24+。临时预览下载 /Dakoku-Admin.zip，包内仍为 Dakoku-Trial.exe。
+Go 六项测试通过，覆盖跨日、旧数据不被修改、鉴权和登出。Windows vet 和 x64 构建、npm test、Next 构建、离线版生成通过。Chromium 模拟两名员工，验证初设 PIN、再次登录、第二窗口刷卡后刷新、日期、筛选和退出。未直接访问用户电脑，待确认升级后两张卡显示正常。

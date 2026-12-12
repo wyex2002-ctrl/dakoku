@@ -1,0 +1,194 @@
+.admin header strong {
+  color: #187566;
+  padding-left: 20px;
+  border-left: 1px solid #cddbd8;
+}
+.admin header button,
+.admin .bar button:first-of-type,
+.sub span {
+  margin-left: auto;
+}
+.admin .login {
+  margin: 8vh auto;
+  width: min(440px, 94%);
+  text-align: center;
+}
+.login > svg {
+  color: #007465;
+  margin-bottom: 16px;
+}
+.login label {
+  display: block;
+  text-align: left;
+  font-weight: bold;
+}
+.login input {
+  display: block;
+  margin-top: 8px;
+  height: 56px;
+  letter-spacing: 6px;
+}
+.login button {
+  font-size: 20px;
+  height: 62px;
+}
+.admin [role="alert"] {
+  color: #ab3823;
+}
+.overview {
+  margin: 40px auto;
+  width: min(1080px, 94%);
+}
+.admin .bar,
+.admin .sub,
+.events {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.admin h1,
+.admin h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.admin .login h1 {
+  margin-bottom: 24px;
+}
+.admin .bar button,
+.admin .bar input {
+  border-radius: 10px;
+  border: 1px solid #ccdcd8;
+  background: white;
+  color: #18344a;
+  font: inherit;
+  padding: 10px 14px;
+  height: 46px;
+}
+.sub,
+footer {
+  color: #516a73;
+  margin: 18px 0;
+  font-size: 15px;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.s0 {
+  color: #076754;
+  background: #def5e9;
+}
+.s1 {
+  color: #904b05;
+  background: #fff0cf;
+}
+.s2 {
+  color: #244f9a;
+  background: #e4eeff;
+}
+.s3 {
+  color: #4a5d72;
+  background: #e8eef2;
+}
+.admin .state {
+  border-radius: 12px;
+  padding: 9px;
+  text-align: center;
+}
+.admin .counts button {
+  padding: 20px;
+  font-size: 18px;
+}
+.counts b {
+  margin-left: auto;
+  font-size: 34px;
+}
+.counts [aria-pressed="true"] {
+  outline: 3px solid currentColor;
+}
+.admin .list {
+  padding: 24px 30px;
+}
+.list .bar {
+  min-height: 46px;
+  padding-bottom: 16px;
+}
+.list article {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 102px 3fr;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 0;
+  border-top: 1px solid #dce7e6;
+  overflow-wrap: anywhere;
+}
+.list strong {
+  font-size: 21px;
+}
+.list small {
+  display: block;
+  background: none;
+  padding: 6px 0 0;
+  font-size: 14px;
+}
+.events {
+  color: #526a74;
+}
+.events span {
+  font-size: 14px;
+  background: #f4f8f8;
+  padding: 9px;
+  border-radius: 8px;
+}
+.events time {
+  display: block;
+  font-size: 17px;
+  color: #18344a;
+  margin-top: 4px;
+}
+.admin footer {
+  text-align: center;
+}
+@media (max-width: 850px) {
+  .counts {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .admin .counts button {
+    padding: 12px;
+    font-size: 15px;
+  }
+  .counts b {
+    font-size: 24px;
+  }
+  .list article {
+    grid-template-columns: 1fr 100px;
+    gap: 12px;
+  }
+  .events {
+    grid-column: span 2;
+  }
+  .admin .list {
+    padding: 18px;
+  }
+  .admin header strong,
+  .admin .brand svg {
+    display: none;
+  }
+  .admin .bar h1 {
+    width: 100%;
+  }
+  header button {
+    font-size: 14px;
+  }
+  header .mode {
+    display: none;
+  }
+  header .brand {
+    margin-right: auto;
+  }
+}

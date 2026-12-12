@@ -1,3 +1,4 @@
+import Admin from "./Admin";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,6 +18,7 @@ const date = new Intl.DateTimeFormat("ja-JP", {
   dateStyle: "full",
 });
 function Terminal() {
+  const [admin, setAdmin] = useState(false);
   const [now, tick] = useState(Date.now);
   const [busy, wait] = useState(null);
   const [result, show] = useState(null);
@@ -86,6 +88,7 @@ function Terminal() {
       wait(null);
     }
   }
+  if (admin) return <Admin close={() => setAdmin(false)} />;
   const time = clock(now);
   return (
     <>
@@ -104,6 +107,17 @@ function Terminal() {
           }}
         >
           {register ? "打刻に戻る" : "カード登録"}
+        </button>
+        <button
+          disabled={busy !== null}
+          onClick={() => {
+            edit(false);
+            setName("");
+            show(null);
+            setAdmin(true);
+          }}
+        >
+          管理者
         </button>
       </header>
       <section className="hero">
