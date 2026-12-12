@@ -55,6 +55,7 @@ function Terminal() {
       const data = await res.json();
       show({
         error: !!data.Error,
+        employee: data.Error ? data.Name : null,
         text:
           data.Error ||
           data.Name +
@@ -187,7 +188,14 @@ function Terminal() {
             ) : result ? (
               <>
                 {result.error ? <CircleAlert /> : <CheckCircle2 />}
-                {result.text}
+                {result.employee ? (
+                  <div className="named-error">
+                    <strong>{result.employee} さん</strong>
+                    {result.text}
+                  </div>
+                ) : (
+                  result.text
+                )}
               </>
             ) : register ? (
               "カードを離した状態で開始してください"

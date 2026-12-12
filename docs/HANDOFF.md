@@ -55,3 +55,7 @@ Go 4 项、Windows vet、x64 交叉编译、npm test 2 项、离线生成、Next
 
 用户确认 Windows 版已成功登记两张卡，希望看到考勤状态。沿用原 Windows 用户的 trial.json，不迁移数据。reader/Admin.jsx 和 admin.go 增加只读日文管理页、6 位 PIN 首次设置、5 分钟会话、当日/历史查询、状态筛选和 5 秒自动更新。PIN 校验数据另存 trial.json.admin。登记功能和本机文件不受此 PIN 保护。历史按当前名单和当日结束状态显示，未退勤可跨日。新构建需 Go 1.24+。临时预览下载 /Dakoku-Admin.zip，包内仍为 Dakoku-Trial.exe。
 Go 六项测试通过，覆盖跨日、旧数据不被修改、鉴权和登出。Windows vet 和 x64 构建、npm test、Next 构建、离线版生成通过。Chromium 模拟两名员工，验证初设 PIN、再次登录、第二窗口刷卡后刷新、日期、筛选和退出。未直接访问用户电脑，待确认升级后两张卡显示正常。
+
+## 2026-12-12 · 打卡错误提示显示员工姓名
+
+按用户截图，在已识别的员工打卡失败时于红色提示首行显示姓名，未登记或读卡失败时不显示。未变更打卡规则、存储和 PIN。Go 测试、Windows vet、x64 构建、ZIP 校验通过。Chromium 模拟重复出勤验证姓名、提示语和下一次操作清除姓名。待 Windows 实机确认。

@@ -14,6 +14,7 @@ ${fs.readFileSync("app/style.css", "utf8")}
 .prompt{background:#e4f6f0;color:#075b50;border-radius:14px;font-size:clamp(20px,2vw,28px);font-weight:bold;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:22px;margin-top:24px;overflow-wrap:anywhere}
 .prompt button{background:white;font-size:20px;border-radius:8px;padding:10px 20px}
 .bad{background:#ffedeb;color:#952620}
+.named-error{text-align:center;min-width:0;flex:1}.named-error strong{display:block;font-size:1.14em;margin-bottom:6px}
 form input,form button{width:100%;font:inherit;font-size:24px;border-radius:12px;padding:16px}
 form input{border:2px solid #65868b;margin-bottom:16px}
 header button{font-size:17px}

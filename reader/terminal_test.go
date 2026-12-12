@@ -24,13 +24,13 @@ func TestTrial(t *testing.T) {
 		t.Fatal("duplicate binding")
 	}
 	for _, a := range []int{0, 2, 3, 1} {
-		if term.process(Request{Action: &a}, []byte("unknown")).Error == "" {
+		if r := term.process(Request{Action: &a}, []byte("unknown")); r.Error == "" || r.Name != "" {
 			t.Fatal("unknown")
 		}
 		if term.process(Request{Action: &a}, id).Error != "" {
 			t.Fatal("action", a)
 		}
-		if term.process(Request{Action: &a}, id).Error == "" {
+		if r := term.process(Request{Action: &a}, id); r.Error == "" || r.Name != "試験" {
 			t.Fatal("duplicate punch")
 		}
 	}

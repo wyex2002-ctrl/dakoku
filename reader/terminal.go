@@ -83,7 +83,8 @@ func save(path string, d Data) error {
 	return os.Rename(f.Name(), path)
 }
 func (t *Terminal) process(req Request, uid []byte) Result {
-	fail := func(s string) Result { return Result{Error: s} }
+	var employee string
+	fail := func(s string) Result { return Result{Name: employee, Error: s} }
 	mac := hmac.New(sha256.New, t.data.Salt)
 	mac.Write(uid)
 	key := fmt.Sprintf("%x", mac.Sum(nil))
@@ -110,6 +111,7 @@ func (t *Terminal) process(req Request, uid []byte) Result {
 		if name == "" {
 			return fail("未登録のカードです")
 		}
+		employee = name
 		a := *req.Action
 		last := 1
 		for i := len(d.Records) - 1; i >= 0; i-- {
