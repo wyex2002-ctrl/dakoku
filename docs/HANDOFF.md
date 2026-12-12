@@ -45,3 +45,8 @@
 ## 2026-12-12 · 首次实机读卡通过
 
 用户反馈 Win11 上 SONY FeliCa Port/PaSoRi 4.0 0 显示 OK 2（7 字节），无需另装驱动。长度不能确定卡型。新版 Dakoku-Retap 在连续检测到无卡后重读并比较，Go 测试、Windows vet、交叉编译及下载校验通过。待用户反馈 OK 3 或错误码。尚未绑定员工或连接打卡网页。
+
+## 2026-12-12 · OK 3 与 Windows 本机试用版
+
+用户确认 RC-S300 同一空白卡移开重刷 OK 3，7 字节编号一致，不能由此推定卡型或唯一性。新增 reader/ 终端构建模式和 scripts/terminal.cjs。双击 Dakoku-Trial.exe 后本机浏览器登记测试名，再先选动作后贴卡。未登记、重复登记、非法顺序和预先留卡均拒绝。详见 reader/TRIAL.txt。仅本机 JSON 存储，云端仍为模拟版。临时下载 /Dakoku-Trial.zip 需每次重新部署时生成。
+Go 4 项、Windows vet、x64 交叉编译、npm test 2 项、离线生成、Next 构建、ZIP 下载校验通过。Chromium 使用模拟读卡器与真实 Go 处理器验证登记、四种动作及重复出勤。待用户在 Windows 11 验证自动开页、实体卡登记与实际出勤。无管理员鉴权，仅用于测试。

@@ -10,17 +10,7 @@ import (
 	"unsafe"
 )
 
-func main() {
-	fmt.Println("Dakoku | RC-S300 読み取りテスト / 读卡测试")
-	fmt.Println("書き込み・通信・保存なし / 不写卡、不联网、不保存卡号")
-	if err := run(); err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println("Enter キーで終了 / 按回车关闭")
-	fmt.Scanln()
-}
-
-func run() error {
+func run(tap func(func() ([]byte, error)) error) error {
 	var dir [512]uint16
 	n, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemDirectoryW").Call(uintptr(unsafe.Pointer(&dir[0])), uintptr(len(dir)))
 	if n == 0 || n >= uintptr(len(dir)) {
@@ -58,7 +48,9 @@ func run() error {
 	if name == "" {
 		return fmt.Errorf("E3 Sony 未検出 / 未识别到 Sony 读卡器")
 	}
-	fmt.Println("OK 1  1枚だけ置いてください / 请放上一张卡，保持不动")
+	if tap == nil {
+		fmt.Println("OK 1  1枚だけ置いてください / 请放上一张卡，保持不动")
+	}
 	reader, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
 		return err
@@ -67,13 +59,20 @@ func run() error {
 	read := func() ([]byte, error) {
 		var card uintptr
 		var protocol uint32
-		for i := 0; i < 240; i++ {
+		limit := 240
+		if tap != nil {
+			limit = 1
+		}
+		for i := 0; i < limit; i++ {
 			rc, _, _ = connect.Call(ctx, uintptr(unsafe.Pointer(reader)), 2, 3, uintptr(unsafe.Pointer(&card)), uintptr(unsafe.Pointer(&protocol)))
 			if rc == 0 {
 				break
 			}
 			if uint32(rc) != 0x8010000c && uint32(rc) != 0x80100069 {
 				return nil, fmt.Errorf("E4 接続エラー / 卡片连接失败 %08X", uint32(rc))
+			}
+			if tap != nil {
+				return nil, nil
 			}
 			time.Sleep(250 * time.Millisecond)
 		}
@@ -104,6 +103,9 @@ func run() error {
 			}
 		}
 		return first, nil
+	}
+	if tap != nil {
+		return tap(read)
 	}
 	first, err := read()
 	if err != nil {

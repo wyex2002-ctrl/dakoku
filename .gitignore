@@ -9,3 +9,6 @@ next-env.d.ts
 /public/Dakoku-Check.zip
 /reader/*.exe
 /public/Dakoku-Retap.zip
+
+/reader/terminal.html
+/public/Dakoku-Trial.zip

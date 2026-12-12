@@ -29,3 +29,7 @@ RC-S300 は未接続です。将来は Windows の PC/SC サービスで読み�
 npm ci の後、npm run preview で Dakoku.html を生成できます。ブラウザー内にテスト記録を保存します。サーバーとは同期しません。
 
 [開発記録・引き継ぎ（中文）](docs/HANDOFF.md) / [AI 作業ガイド](AGENTS.md)
+
+## RC-S300 実機テスト
+
+Windows 11 x64 向けのローカル試用版は [reader](reader/README.md) を参照してください。クラウドの模擬打刻とは独立しています。テスト用の名前でお試しください。

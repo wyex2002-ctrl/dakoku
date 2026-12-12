@@ -15,3 +15,16 @@ Build from reader/ with Go 1.23+ on Linux:
     GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o Dakoku-Check.exe .
 
 新版 Dakoku-Retap.exe 读到 OK 2 后请移开卡片，待提示再放回同一张卡。OK 3 表示两次独立贴卡编号一致。E9 是读卡器错误，E10 未检测到移开，E11 重刷编号不一致。仅在内存中比较，不显示编号。
+
+## Windows 11 本机打卡试用版
+
+使用说明见 [TRIAL.txt](TRIAL.txt)。在仓库根目录安装 npm 依赖后执行：
+
+    node scripts/terminal.cjs
+    cd reader
+    go test ./...
+    GOOS=windows GOARCH=amd64 go vet -tags terminal ./...
+    GOOS=windows GOARCH=amd64 go build -trimpath -tags terminal -ldflags="-s -w" -o Dakoku-Trial.exe .
+    zip ../public/Dakoku-Trial.zip Dakoku-Trial.exe TRIAL.txt
+
+未使用 terminal 标签时仍构建重刷诊断。试用版不依赖 Next 服务，内嵌日文界面，只监听 127.0.0.1:34672，POST /tap 检查 Host、Origin 和 JSON。每个请求独占读卡器最多等待 20 秒。卡片预先放置时要求先拿开。登记和考勤分开操作，卡标识用本地密钥做 HMAC，密钥与数据同文件，未加密。正式使用前需管理员鉴权、备份和审计，不能将卡编号用作强身份凭证。
