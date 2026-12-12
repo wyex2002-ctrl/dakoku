@@ -11,8 +11,7 @@ body {
     "Yu Gothic",
     sans-serif;
 }
-button,
-select {
+button {
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -40,7 +39,6 @@ header,
 h2,
 .row,
 .toast,
-label,
 p {
   display: flex;
   align-items: center;
@@ -149,7 +147,7 @@ h1 {
   gap: 16px;
 }
 .a0 {
-  --fg: #048779;
+  --fg: #007465;
   --bg: #e4f6f0;
 }
 .a1 {
@@ -157,7 +155,7 @@ h1 {
   --bg: #edf4ff;
 }
 .a2 {
-  --fg: #af690f;
+  --fg: #945500;
   --bg: #fff5df;
 }
 .a3 {
@@ -173,7 +171,7 @@ h1 {
 .actions button {
   height: 126px;
   flex-direction: column;
-  font-size: 21px;
+  font-size: 30px;
   letter-spacing: 1px;
 }
 .actions [aria-pressed="true"] {
@@ -185,38 +183,16 @@ h1 {
   border-top: 1px dashed #d1dfdf;
   margin-top: 30px;
   padding-top: 28px;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: 1fr;
 }
-label,
 .touch {
-  height: 62px;
+  height: 82px;
   border-radius: 13px;
-}
-label {
-  position: relative;
-  border: 1px solid #cedadc;
-}
-label svg {
-  position: absolute;
-  left: 18px;
-  pointer-events: none;
-  color: #567080;
-}
-label svg:last-child {
-  left: auto;
-  right: 16px;
-}
-select {
-  appearance: none;
-  width: 100%;
-  height: 100%;
-  padding: 0 42px 0 50px;
-  font-weight: 600;
 }
 .touch {
   background: #19394f;
   color: white;
-  font-size: 18px;
+  font-size: 26px;
 }
 .history {
   margin-top: 24px;
@@ -341,7 +317,7 @@ time {
   }
   .actions button {
     height: 78px;
-    font-size: 17px;
+    font-size: 21px;
     flex-direction: row;
     border-radius: 12px;
   }
@@ -354,9 +330,8 @@ time {
     margin-top: 18px;
     padding-top: 18px;
   }
-  label,
   .touch {
-    height: 52px;
+    height: 66px;
   }
   .touch {
     font-size: 16px;
@@ -396,5 +371,53 @@ time {
     left: 84%;
     top: 142px;
     width: 11%;
+  }
+}
+.touch:disabled {
+  background: #e8edf0;
+  color: #485c68;
+  cursor: default;
+  transform: none;
+}
+button:focus-visible {
+  outline: 4px solid #152e47;
+  outline-offset: 4px;
+}
+.toast {
+  font-size: clamp(18px, 2vw, 28px);
+  font-weight: 700;
+}
+@media (min-width: 761px) {
+  h1 {
+    font-size: 25px;
+  }
+  .hero {
+    padding-top: 24px;
+    height: 316px;
+  }
+  .actions button {
+    height: clamp(112px, 17vh, 160px);
+  }
+  .scan {
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+}
+@media (min-width: 761px) and (max-height: 650px) {
+  header {
+    height: 54px;
+  }
+  .hero {
+    height: 258px;
+    padding-top: 12px;
+  }
+  .clock {
+    font-size: 82px;
+  }
+  .panel {
+    padding-block: 18px;
+  }
+  h1 {
+    margin-bottom: 14px;
   }
 }

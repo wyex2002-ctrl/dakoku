@@ -8,8 +8,6 @@ import {
   LogOut,
   Coffee,
   Play,
-  UserRound,
-  ChevronDown,
   Nfc,
   History,
   CheckCircle2,
@@ -29,8 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
 });
 export default function Page() {
   const [now, setNow] = useState(0);
-  const [action, choose] = useState(0);
-  const [card, select] = useState(cards[0].id);
+  const [action, choose] = useState<number | null>(null);
   const [sound, toggle] = useState(true);
   const [busy, setBusy] = useState(false);
   const [records, setRecords] = useState<Punch[]>([]);
@@ -73,7 +70,7 @@ export default function Page() {
     return () => clearTimeout(t);
   }, [notice]);
   async function scan(id: string) {
-    if (busy) return;
+    if (busy || action === null) return;
     setBusy(true);
     if (sound && window.AudioContext) audio.current ??= new AudioContext();
     let ok = false;
@@ -86,6 +83,7 @@ export default function Page() {
       });
       const data = await res.json();
       ok = res.ok;
+      choose(null);
       notify({
         ok,
         text: ok
@@ -140,7 +138,7 @@ export default function Page() {
       </section>
       <main>
         <section className="panel">
-          <h1>打刻種別を選択してください</h1>
+          <h1>① ボタンを押してください</h1>
           <div className="actions">
             {icons.map((Icon, i) => (
               <button
@@ -159,32 +157,17 @@ export default function Page() {
             ))}
           </div>
           <div className="scan">
-            <label>
-              <UserRound size={21} />
-              <select
-                aria-label="模擬カード"
-                disabled={busy}
-                value={card}
-                onChange={(e) => {
-                  select(e.target.value);
-                  notify(null);
-                }}
-              >
-                {cards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}　{c.id}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={18} />
-            </label>
             <button
               className="touch"
-              disabled={busy}
-              onClick={() => scan(card)}
+              disabled={busy || action === null}
+              onClick={() => scan(cards[0].id)}
             >
-              <Nfc />
-              {busy ? "打刻中…" : "カードをタッチ（模擬）"}
+              <Nfc size={32} />
+              {busy
+                ? "打刻中…"
+                : action === null
+                  ? "② カードをタッチ（模擬）"
+                  : actions[action] + "　カードをタッチ（模擬）"}
             </button>
           </div>
         </section>
