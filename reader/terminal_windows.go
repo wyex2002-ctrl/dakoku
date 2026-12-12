@@ -50,6 +50,9 @@ func serve() error {
 		return err
 	}
 	t := Terminal{data: d, path: path, host: host}
+	if err := t.startBackup(); err != nil {
+		return err
+	}
 	t.scan = func(ctx context.Context) (id []byte, err error) {
 		err = run(func(read func() ([]byte, error)) error { var e error; id, e = awaitTap(ctx, read); return e })
 		return

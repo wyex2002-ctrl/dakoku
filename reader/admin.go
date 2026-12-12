@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -26,10 +27,11 @@ type event struct {
 	History         []Correction
 }
 type employee struct {
-	Name, State, Last string
-	Events            []event
+	Name, State, Last, Status, Notice string
+	Events                            []event
 }
 type report struct {
+	Backup              string
 	Today, Day, Updated string
 	People              []*employee
 }
@@ -40,10 +42,11 @@ func summary(d Data, day string, now time.Time) report {
 	if day == "" {
 		day = today
 	}
-	out := report{today, day, now.Format(time.TimeOnly), []*employee{}}
+	out := report{Today: today, Day: day, Updated: now.Format(time.TimeOnly), People: []*employee{}}
+	flags := notices(d, now)
 	index := map[string]*employee{}
 	for key, name := range d.Names {
-		e := &employee{Name: name, State: "未打刻", Events: []event{}}
+		e := &employee{Name: name, Status: d.status(key), Notice: flags[key], State: "未打刻", Events: []event{}}
 		index[key] = e
 		out.People = append(out.People, e)
 	}
@@ -80,10 +83,12 @@ var pinPattern = regexp.MustCompile("^[0-9]{6}$")
 
 func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
 	var q struct {
-		Op, Pin, Token, Day string
+		Op, Pin, Token, Day, Month string
+		StaffChange
+		Addition
 		Edit
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q) != nil {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil {
 		http.Error(w, "invalid", 400)
 		return
 	}
@@ -164,6 +169,49 @@ func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
 		reply.Encode(true)
 		return
 	}
+	switch q.Op {
+	case "register", "rename", "lost", "retire", "resume", "replace":
+		if err := t.staff(r.Context(), q.Op, q.StaffChange); err != nil {
+			fail(400, err.Error())
+			return
+		}
+		reply.Encode(true)
+		return
+	case "add":
+		if err := t.add(q.Name, q.Reason, q.Items, now); err != nil {
+			fail(400, err.Error())
+			return
+		}
+		reply.Encode(true)
+		return
+	case "month", "excel", "backup":
+		t.mu.Lock()
+		snapshot := t.data
+		t.mu.Unlock()
+		if q.Op == "backup" {
+			w.Header().Set("Content-Disposition", "attachment; filename=trial.json")
+			reply.Encode(snapshot)
+			return
+		}
+		if _, err := time.Parse("2006-01", q.Month); err != nil {
+			fail(400, "対象月を選択してください")
+			return
+		}
+		m := monthly(snapshot, q.Month)
+		if q.Op == "month" {
+			reply.Encode(m)
+			return
+		}
+		file, err := workbook(m)
+		if err != nil {
+			fail(500, "Excelの作成に失敗しました")
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		w.Header().Set("Content-Disposition", "attachment; filename=Dakoku-"+q.Month+".xlsx")
+		io.Copy(w, file)
+		return
+	}
 	if q.Op == "correct" {
 		if err := t.correct(q.Edit, now); err != nil {
 			fail(400, err.Error())
@@ -183,7 +231,10 @@ func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	t.mu.Lock()
-	data := t.data // Updates never mutate existing entries in a published snapshot.
+	data := t.data
+	backup := t.backupState
 	t.mu.Unlock()
-	reply.Encode(summary(data, q.Day, now))
+	out := summary(data, q.Day, now)
+	out.Backup = backup
+	reply.Encode(out)
 }

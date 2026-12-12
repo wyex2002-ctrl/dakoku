@@ -22,8 +22,24 @@ function Terminal() {
   const [now, tick] = useState(Date.now);
   const [busy, wait] = useState(null);
   const [result, show] = useState(null);
-  const [register, edit] = useState(false);
-  const [name, setName] = useState("");
+  const [voice, sound] = useState(
+    () => localStorage.getItem("voice") !== "off",
+  );
+  function speak(message) {
+    if (!voice || !("speechSynthesis" in window)) return;
+    try {
+      const engine = window.speechSynthesis;
+      engine.cancel();
+      const line = new SpeechSynthesisUtterance(message);
+      line.lang = "ja-JP";
+      line.rate = 0.9;
+      const local = engine
+        .getVoices()
+        .find((v) => v.localService && v.lang.toLowerCase().startsWith("ja"));
+      if (local) line.voice = local;
+      engine.speak(line);
+    } catch {}
+  }
   const request = useRef(null),
     audio = useRef(null);
   useEffect(() => {
@@ -40,6 +56,7 @@ function Terminal() {
     if (request.current) return;
     const ctrl = new AbortController();
     request.current = ctrl;
+    window.speechSynthesis?.cancel();
     wait(index);
     show(null);
     try {
@@ -49,7 +66,7 @@ function Terminal() {
       const res = await fetch("/tap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(index === 4 ? { name } : { action: index }),
+        body: JSON.stringify({ action: index }),
         signal: ctrl.signal,
       });
       const data = await res.json();
@@ -60,13 +77,14 @@ function Terminal() {
           data.Error ||
           data.Name +
             " さん　" +
-            (index === 4 ? "登録しました" : actions[index] + "　" + data.Time) +
+            (actions[index] + "　" + data.Time) +
             "　カードを離してください",
       });
-      if (!data.Error) {
-        edit(false);
-        setName("");
-      }
+      speak(
+        data.Error
+          ? "打刻できませんでした。画面をご確認ください。"
+          : actions[index] + "を記録しました。カードを離してください。",
+      );
       const ctx = audio.current;
       if (ctx && ctx.state === "running") {
         const osc = ctx.createOscillator(),
@@ -101,19 +119,18 @@ function Terminal() {
         <span className="mode">RC-S300 試用版 {DAKOKU_VERSION}</span>
         <button
           disabled={busy !== null}
+          aria-pressed={voice}
           onClick={() => {
-            edit(!register);
-            show(null);
-            setName("");
+            localStorage.setItem("voice", voice ? "off" : "on");
+            sound(!voice);
+            window.speechSynthesis?.cancel();
           }}
         >
-          {register ? "打刻に戻る" : "カード登録"}
+          音声 {voice ? "オン" : "オフ"}
         </button>
         <button
           disabled={busy !== null}
           onClick={() => {
-            edit(false);
-            setName("");
             show(null);
             setAdmin(true);
           }}
@@ -131,49 +148,21 @@ function Terminal() {
       </section>
       <main>
         <section className="panel">
-          {register ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                tap(4);
-              }}
-            >
-              <h1>カード登録（テスト用）</h1>
-              <input
-                placeholder="テスト用の名前"
-                aria-label="テスト用の名前"
-                maxLength={32}
-                required
-                disabled={busy !== null}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
+          <h1>① ボタンを押してください</h1>
+          <div className="actions">
+            {[LogIn, LogOut, Coffee, Play].map((Icon, i) => (
               <button
-                className="touch"
-                disabled={!name.trim() || busy !== null}
+                key={i}
+                className={"a" + i}
+                aria-pressed={busy === i}
+                disabled={busy !== null}
+                onClick={() => tap(i)}
               >
-                登録を開始
+                <Icon size={34} />
+                {actions[i]}
               </button>
-            </form>
-          ) : (
-            <>
-              <h1>① ボタンを押してください</h1>
-              <div className="actions">
-                {[LogIn, LogOut, Coffee, Play].map((Icon, i) => (
-                  <button
-                    key={i}
-                    className={"a" + i}
-                    aria-pressed={busy === i}
-                    disabled={busy !== null}
-                    onClick={() => tap(i)}
-                  >
-                    <Icon size={34} />
-                    {actions[i]}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+            ))}
+          </div>
           <div
             role="status"
             className={"prompt " + (result?.error ? "bad" : "")}
@@ -181,7 +170,7 @@ function Terminal() {
             {busy !== null ? (
               <>
                 <Nfc size={35} />
-                {busy === 4 ? "登録" : actions[busy]}
+                {actions[busy]}
                 　カードをタッチしてください
                 <button onClick={() => request.current?.abort()}>取消</button>
               </>
@@ -197,8 +186,6 @@ function Terminal() {
                   result.text
                 )}
               </>
-            ) : register ? (
-              "カードを離した状態で開始してください"
             ) : (
               "② ICカードをタッチしてください"
             )}

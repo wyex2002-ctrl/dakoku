@@ -6,11 +6,12 @@ import (
 	"time"
 )
 
-// Records are append-only in position, so the original index identifies a punch.
+// Manual insertions shift history indices and increment the revision.
 type Correction struct {
 	Index                  int
 	Before, After, Changed time.Time
 	Reason                 string
+	Manual                 bool
 }
 type Edit struct {
 	Index              *int
@@ -52,10 +53,6 @@ func (t *Terminal) correct(q Edit, now time.Time) error {
 	// Copy before editing so readers and failed saves keep the previous snapshot.
 	d.Records = append([]Punch(nil), d.Records...)
 	d.Records[i].At = at
-	d.Corrections = append(d.Corrections, Correction{i, p.At, at, now.In(jst), reason})
-	if save(t.path, d) != nil {
-		return errors.New("保存できません。変更はありません")
-	}
-	t.data = d
-	return nil
+	d.Corrections = append(d.Corrections, Correction{i, p.At, at, now.In(jst), reason, false})
+	return t.commit(d)
 }

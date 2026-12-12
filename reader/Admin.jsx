@@ -10,17 +10,7 @@ import {
   Clock3,
 } from "lucide-react";
 
-async function api(body) {
-  const r = await fetch("/admin", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(6000),
-  });
-  const data = await r.json();
-  if (!r.ok) throw Object.assign(new Error(data.Error), { status: r.status });
-  return data;
-}
+import { api, Operation, Staff, Alerts, Monthly, Backups } from "./Tools";
 const states = ["勤務中", "休憩中", "退勤済み", "未打刻"];
 const icons = [ClockCheck, Coffee, LogOut, Clock3];
 const formatJST = (value) =>
@@ -119,7 +109,8 @@ function Editor({ record, session, cancel, saved }) {
             .reverse()
             .map((c, i) => (
               <div key={i} className="prior">
-                {formatJST(c.Before)} → {formatJST(c.After)}
+                {c.Manual ? "手動追加" : formatJST(c.Before)} →{" "}
+                {formatJST(c.After)}
                 <br />
                 {c.Reason}
                 <br />
@@ -133,6 +124,7 @@ function Editor({ record, session, cancel, saved }) {
 }
 
 export default function Admin({ close }) {
+  const [tab, setTab] = useState(0);
   const [editing, edit] = useState(null),
     [message, notify] = useState("");
   const [setup, setSetup] = useState(null),
@@ -216,7 +208,12 @@ export default function Admin({ close }) {
       return () => clearTimeout(timer);
     }
   }, [message]);
-  const people = report?.People ?? [];
+  const people = (report?.People ?? []).filter(
+    (p) => p.Status !== "退職" || p.Events.length || p.Notice,
+  );
+  function open(op, person) {
+    edit({ op, person, day: report.Day, today: report.Today });
+  }
   const change = (value) => {
     date(value);
     update(null);
@@ -284,7 +281,37 @@ export default function Admin({ close }) {
         </section>
       ) : (
         <div className="overview">
-          {editing && (
+          <nav>
+            {["勤務状況", "社員・カード", "月次集計", "バックアップ"].map(
+              (label, i) => (
+                <button
+                  key={i}
+                  aria-pressed={tab === i}
+                  onClick={() => {
+                    setTab(i);
+                    notify("");
+                    refresh((v) => v + 1);
+                  }}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+          </nav>
+          {editing?.op && (
+            <Operation
+              item={editing}
+              session={session}
+              cancel={() => edit(null)}
+              saved={(msg, newDay) => {
+                notify(msg);
+                edit(null);
+                if (newDay) change(newDay);
+                else update(null);
+              }}
+            />
+          )}
+          {editing && !editing.op && (
             <Editor
               record={editing}
               session={session}
@@ -301,103 +328,129 @@ export default function Admin({ close }) {
               {message}
             </div>
           )}
-          <div className="bar">
-            <h1>勤務状況</h1>
-            <button onClick={() => change("")}>今日</button>
-            <input
-              aria-label="表示日"
-              type="date"
-              value={day || report?.Day || ""}
-              max={report?.Today}
-              onChange={(e) => change(e.target.value)}
-            />
-            <button aria-label="更新" onClick={() => refresh((v) => v + 1)}>
-              <RefreshCw size={19} />
-            </button>
-          </div>
-          {error && <p role="alert">{error}</p>}
-          {report && (
+          {report?.Backup.startsWith("バックアップ失敗") && (
+            <p role="alert">{report.Backup}</p>
+          )}
+          {tab !== 0 && error && <p role="alert">{error}</p>}
+          {tab === 1 && report && <Staff report={report} open={open} />}
+          {tab === 2 && report && (
+            <Monthly today={report.Today} session={session} />
+          )}
+          {tab === 3 && report && <Backups report={report} session={session} />}
+          {tab === 0 && (
             <>
-              <div className="sub">
-                <Users size={18} /> 登録 {people.length} 名　 ·　
-                {report.Day === report.Today
-                  ? "現在の状況"
-                  : "選択日の終了時点"}
-                <span>日本時間 {report.Updated} 更新</span>
+              <div className="bar">
+                <h1>勤務状況</h1>
+                <button onClick={() => change("")}>今日</button>
+                <input
+                  aria-label="表示日"
+                  type="date"
+                  value={day || report?.Day || ""}
+                  max={report?.Today}
+                  onChange={(e) => change(e.target.value)}
+                />
+                <button aria-label="更新" onClick={() => refresh((v) => v + 1)}>
+                  <RefreshCw size={19} />
+                </button>
               </div>
-              <div className="counts">
-                {states.map((s, i) => {
-                  const Icon = icons[i];
-                  return (
-                    <button
-                      key={s}
-                      className={"state s" + i}
-                      aria-pressed={s === filter}
-                      onClick={() => select(filter === s ? "" : s)}
-                    >
-                      <Icon />
-                      {s}
-                      <b>{people.filter((p) => p.State === s).length}</b>
-                    </button>
-                  );
-                })}
-              </div>
-              <section className="panel list">
-                <div className="bar">
-                  <h2>{filter || "全員"}の打刻履歴</h2>
-                  {filter && (
-                    <button onClick={() => select("")}>全員を表示</button>
+              {error && <p role="alert">{error}</p>}
+              {report && (
+                <>
+                  <div className="sub">
+                    <Users size={18} /> 登録 {people.length} 名　 ·　
+                    {report.Day === report.Today
+                      ? "現在の状況"
+                      : "選択日の終了時点"}
+                    <span>日本時間 {report.Updated} 更新</span>
+                  </div>
+                  <div className="counts">
+                    {states.map((s, i) => {
+                      const Icon = icons[i];
+                      return (
+                        <button
+                          key={s}
+                          className={"state s" + i}
+                          aria-pressed={s === filter}
+                          onClick={() => select(filter === s ? "" : s)}
+                        >
+                          <Icon />
+                          {s}
+                          <b>{people.filter((p) => p.State === s).length}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {report.Day === report.Today && (
+                    <Alerts people={people} open={open} />
                   )}
-                </div>
-                {visible.length === 0 ? (
-                  <p>
-                    {people.length
-                      ? "該当者はいません"
-                      : "登録されたカードはありません"}
-                  </p>
-                ) : (
-                  visible.map((p) => (
-                    <article key={p.Name}>
-                      <div>
-                        <strong>{p.Name}</strong>
-                        <small>{p.Last ? "最終 " + p.Last : "打刻なし"}</small>
-                      </div>
-                      <b className={"state s" + states.indexOf(p.State)}>
-                        {p.State}
-                      </b>
-                      <div className="events">
-                        {p.Events.length
-                          ? p.Events.map((ev) => (
-                              <button
-                                key={ev.Index}
-                                onClick={() => {
-                                  notify("");
-                                  edit({
-                                    ...ev,
-                                    Name: p.Name,
-                                    Day: report.Day,
-                                    Today: report.Today,
-                                  });
-                                }}
-                              >
-                                {ev.Action}
-                                <time>{ev.Time}</time>
-                                <b>
-                                  {ev.History?.length
-                                    ? "修正済み・履歴"
-                                    : "修正"}
-                                </b>
-                              </button>
-                            ))
-                          : "この日の打刻はありません"}
-                      </div>
-                    </article>
-                  ))
-                )}
-              </section>
-              <footer>5秒ごとに更新 ・ ログインから5分で自動ロック</footer>
+                  <section className="panel list">
+                    <div className="bar">
+                      <h2>{filter || "全員"}の打刻履歴</h2>
+                      {filter && (
+                        <button onClick={() => select("")}>全員を表示</button>
+                      )}
+                    </div>
+                    {visible.length === 0 ? (
+                      <p>
+                        {people.length
+                          ? "該当者はいません"
+                          : "登録されたカードはありません"}
+                      </p>
+                    ) : (
+                      visible.map((p) => (
+                        <article key={p.Name}>
+                          <div>
+                            <strong>{p.Name}</strong>
+                            <small>
+                              {p.Last ? "最終 " + p.Last : "打刻なし"}
+                            </small>
+                          </div>
+                          <b className={"state s" + states.indexOf(p.State)}>
+                            {p.State}
+                          </b>
+                          <div className="events">
+                            {p.Events.length
+                              ? p.Events.map((ev) => (
+                                  <button
+                                    key={ev.Index}
+                                    onClick={() => {
+                                      notify("");
+                                      edit({
+                                        ...ev,
+                                        Name: p.Name,
+                                        Day: report.Day,
+                                        Today: report.Today,
+                                      });
+                                    }}
+                                  >
+                                    {ev.Action}
+                                    <time>{ev.Time}</time>
+                                    <b>
+                                      {ev.History?.length
+                                        ? "修正済み・履歴"
+                                        : "修正"}
+                                    </b>
+                                  </button>
+                                ))
+                              : "この日の打刻はありません"}
+                            <button
+                              className="add"
+                              onClick={() => open("add", p)}
+                            >
+                              ＋ 打刻追加
+                            </button>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </section>
+                </>
+              )}
             </>
           )}
+          <footer>
+            {tab === 0 ? "5秒ごとに更新 ・ " : ""}ログインから5分で自動ロック
+          </footer>
         </div>
       )}
     </div>

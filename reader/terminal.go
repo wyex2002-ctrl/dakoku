@@ -2,9 +2,9 @@ package main
 
 import (
 	"context"
-	"crypto/hmac"
+
 	"crypto/rand"
-	"crypto/sha256"
+
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -21,18 +21,21 @@ type Punch struct {
 	At     time.Time
 }
 type Data struct {
+	Bindings    map[string]string
+	Status      map[string]string
 	Salt        []byte
 	Names       map[string]string
 	Records     []Punch
 	Corrections []Correction `json:",omitempty"`
 }
 type Terminal struct {
-	mu         sync.Mutex
-	readerLock sync.Mutex
-	admin      adminAccess
-	path, host string
-	data       Data
-	scan       func(context.Context) ([]byte, error)
+	backupState string
+	mu          sync.Mutex
+	readerLock  sync.Mutex
+	admin       adminAccess
+	path, host  string
+	data        Data
+	scan        func(context.Context) ([]byte, error)
 }
 type Request struct {
 	Action *int
@@ -86,14 +89,13 @@ func save(path string, d Data) error {
 func (t *Terminal) process(req Request, uid []byte) Result {
 	var employee string
 	fail := func(s string) Result { return Result{Name: employee, Error: s} }
-	mac := hmac.New(sha256.New, t.data.Salt)
-	mac.Write(uid)
-	key := fmt.Sprintf("%x", mac.Sum(nil))
+	hash := t.data.cardHash(uid)
+	key := t.data.owner(hash)
 	d := t.data
 	name := d.Names[key]
 	now := time.Now().In(jst)
 	if req.Action == nil {
-		if name != "" {
+		if _, used := d.Bindings[hash]; used || name != "" || d.Names[hash] != "" {
 			return fail("このカードは登録済みです")
 		}
 		name = strings.TrimSpace(req.Name)
@@ -107,10 +109,13 @@ func (t *Terminal) process(req Request, uid []byte) Result {
 			}
 			d.Names[k] = v
 		}
-		d.Names[key] = name
+		d.Names[hash] = name
 	} else {
 		if name == "" {
 			return fail("未登録のカードです")
+		}
+		if d.Status[key] != "" {
+			return fail("このカードは利用停止中です")
 		}
 		employee = name
 		a := *req.Action
@@ -137,10 +142,9 @@ func (t *Terminal) process(req Request, uid []byte) Result {
 		}
 		d.Records = append(d.Records, Punch{key, a, now})
 	}
-	if save(t.path, d) != nil {
+	if t.commit(d) != nil {
 		return fail("保存できません。記録されていません")
 	}
-	t.data = d
 	return Result{Name: name, Time: now.Format("15:04:05")}
 }
 func awaitTap(ctx context.Context, read func() ([]byte, error)) ([]byte, error) {
@@ -189,7 +193,7 @@ func (t *Terminal) handler(page []byte) http.HandlerFunc {
 			return
 		}
 		var req Request
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req) != nil || (req.Action != nil && (*req.Action < 0 || *req.Action >= len(labels) || req.Name != "")) || (req.Action == nil && strings.TrimSpace(req.Name) == "") {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req) != nil || req.Action == nil || *req.Action < 0 || *req.Action >= len(labels) || req.Name != "" {
 			http.Error(w, "invalid", 400)
 			return
 		}

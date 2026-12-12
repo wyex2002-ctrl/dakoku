@@ -264,3 +264,131 @@ footer {
     gap: 4px;
   }
 }
+.admin nav,
+.flags div,
+.flags strong,
+.admin .staff .bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin nav {
+  margin-bottom: 24px;
+  border-bottom: 1px solid #dce7e6;
+}
+.admin nav button {
+  padding: 12px 18px;
+  font-size: 18px;
+  border-bottom: 4px solid transparent;
+}
+.admin nav button[aria-pressed="true"] {
+  color: #00695d;
+  border-color: #007465;
+}
+.flags {
+  background: #fff1d8;
+  border-radius: 14px;
+  margin: 0 0 22px;
+  padding: 16px 22px;
+  color: #804505;
+}
+.flags div {
+  padding-top: 12px;
+}
+.flags button {
+  background: white;
+  margin-left: auto;
+  border-radius: 8px;
+  padding: 9px;
+}
+.events button.add,
+.admin .staff > .bar button,
+.monthly .bar button {
+  background: #007465;
+  color: white;
+  padding: 12px;
+}
+.admin .staff article .bar {
+  padding: 0;
+  justify-content: flex-end;
+}
+.admin .staff article .bar button {
+  margin: 0;
+}
+.admin .staff article .bar button:last-child {
+  color: #a73320;
+}
+.editor .add-row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1.1fr;
+  gap: 8px;
+}
+.editor select {
+  display: block;
+  background: #ecf4f2;
+  font-size: 16px;
+  padding: 5px;
+  width: 100%;
+  height: 50px;
+  margin-top: 8px;
+  border-radius: 10px;
+}
+.editor .add-row input {
+  font-size: 16px;
+  padding: 4px;
+}
+.editor button.pair {
+  height: auto;
+  font-size: 15px;
+  margin-bottom: 12px;
+  color: #00695d;
+}
+.sheet {
+  overflow: auto;
+}
+.sheet table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.sheet td,
+.sheet th {
+  white-space: nowrap;
+  padding: 12px;
+  border-bottom: 1px solid #dde9e6;
+}
+.sheet th {
+  background: #f1f7f5;
+}
+.sheet button {
+  color: #007465;
+  text-decoration: underline;
+}
+.backup code,
+.backup small {
+  display: block;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.backup button {
+  padding: 15px;
+  font-size: 18px;
+  height: auto;
+}
+@media (max-width: 620px) {
+  .admin nav button {
+    font-size: 15px;
+    padding: 8px;
+  }
+  .editor .add-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .editor .add-row label:first-child {
+    grid-column: span 2;
+  }
+  .staff article .bar {
+    grid-column: span 2;
+  }
+}
