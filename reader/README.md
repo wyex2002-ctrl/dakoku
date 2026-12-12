@@ -20,15 +20,18 @@ Build from reader/ with Go 1.24+ on Linux:
 
 使用说明见 [TRIAL.txt](TRIAL.txt)。在仓库根目录安装 npm 依赖后执行：
 
-    node scripts/terminal.cjs
-    cd reader
-    go test ./...
-    GOOS=windows GOARCH=amd64 go vet -tags terminal ./...
-    GOOS=windows GOARCH=amd64 go build -trimpath -tags terminal -ldflags="-s -w" -o Dakoku-Trial.exe .
-    zip ../public/Dakoku-Trial.zip Dakoku-Trial.exe TRIAL.txt
+    bash scripts/package-windows.sh
+
+版本号取自 reader/VERSION。发布新包前递增版本号，生成 public/Dakoku-vX.Y.Z.zip，解压后的程序与页面显示相同版本。
 
 未使用 terminal 标签时仍构建重刷诊断。试用版不依赖 Next 服务，内嵌日文界面，只监听 127.0.0.1:34672，POST /tap 检查 Host、Origin 和 JSON。每个请求独占读卡器最多等待 20 秒。卡片预先放置时要求先拿开。登记和考勤分开操作，卡标识用本地密钥做 HMAC，密钥与数据同文件，未加密。正式使用前需管理员鉴权、备份和审计，不能将卡编号用作强身份凭证。
 
 ## 管理者
 
-从打卡页右上角进入。首次设置 6 位 PIN（PBKDF2-SHA256，随机盐，600000 次，独立 trial.json.admin 文件）。独占登录，5 分钟自动退出。连续 5 次失败暂停 1 分钟。仅提供只读查询，卡片登记仍在打卡页。需在共享终端交付前先由管理员设置 PIN。管理页面不返回卡摘要。查询过去日期使用当前登记名单，未记录登记日期。若忘记 PIN，试用版没有自助找回功能。
+从打卡页右上角进入。首次设置 6 位 PIN（PBKDF2-SHA256，随机盐，600000 次，独立 trial.json.admin 文件）。独占登录，5 分钟自动退出。连续 5 次失败暂停 1 分钟。可查询和修正已有记录，卡片登记仍在打卡页。需在共享终端交付前先由管理员设置 PIN。管理页面不返回卡摘要。查询过去日期使用当前登记名单，未记录登记日期。若忘记 PIN，试用版没有自助找回功能。
+
+## v0.2.0 打刻修正
+
+管理者登录后点具体打刻的「修正」，选择日本日期、时刻，填入理由后点击「修正を保存」。已修正的记录可从「修正済み・履歴」查看原值和修正历史。仅修正已有事件，不可新增或删除。时间不能晚于现在或越过同一员工的相邻打刻。继续沿用 trial.json，建议先关闭程序并备份整个数据目录。更新后不要再用旧版写入，它不识别 Corrections 字段，可能清除修正历史。历史用共享管理员身份，尚未引入个人管理员账号。
+
+云端打包后访问 /update.html。浏览器可用时按版本另存 EXE，也提供 ZIP。下载文件和版本清单为构建产物，未纳入 Git。需部署 Windows 文件后再启动预览服务。如已生成压缩包，可用 node scripts/publish-download.cjs 重新生成清单和 EXE。

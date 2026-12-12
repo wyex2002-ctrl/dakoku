@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dakoku | Windows 更新</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #eef6f4;
+      color: #18394b;
+      font:
+        17px/1.75 "Microsoft YaHei",
+        sans-serif;
+    }
+    main {
+      margin: 7vh auto;
+      width: min(92%, 620px);
+      border: 1px solid #dbe6e4;
+      padding: clamp(22px, 5vw, 44px);
+      border-radius: 22px;
+      background: white;
+    }
+    b,
+    a {
+      color: #006f64;
+    }
+    h1 {
+      font-size: 28px;
+      line-height: 1.4;
+      margin: 18px 0;
+    }
+    ol {
+      padding-left: 24px;
+    }
+    li {
+      margin: 10px 0;
+    }
+    button {
+      font: inherit;
+      font-weight: bold;
+      color: white;
+      background: #007565;
+      border: 0;
+      padding: 15px;
+      width: 100%;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    small {
+      display: block;
+      color: #526774;
+      margin-top: 16px;
+    }
+    code {
+      font-size: 18px;
+    }
+    #status {
+      font-weight: bold;
+    }
+    footer {
+      border-top: 1px solid #e0eae7;
+      padding-top: 20px;
+    }
+  </style>
+  <main>
+    <b>Dakoku　/　Windows 11</b>
+    <h1>更新打卡程序 <span id="version"></span></h1>
+    <ol>
+      <li>关闭旧版打卡程序和打卡网页。</li>
+      <li>
+        点击下方按钮，首次保存时选择
+        <code>D:\dakoku</code>。没有这个文件夹时，请在 D 盘新建
+        <b>dakoku</b> 文件夹。
+      </li>
+      <li>
+        打开保存好的 <strong id="file">新版程序</strong>。继续使用原来的 Windows
+        账户，无需重新登记卡片。
+      </li>
+    </ol>
+    <button disabled id="save">正在检查版本…</button>
+    <p role="status" id="status"></p>
+    <footer>
+      <a id="zip" hidden>下载 ZIP 压缩包</a
+      ><small
+        >建议使用新版 Edge 或
+        Chrome。浏览器通常会记住保存位置。程序未经数字签名，请遵循公司安全规定。若下载受限，请联系管理员。</small
+      >
+    </footer>
+  </main>
+  <script>
+    const get = (id) => document.getElementById(id);
+    const save = get("save"),
+      statusBox = get("status");
+    async function start() {
+      const response = await fetch("/dakoku-release.json", {
+        cache: "no-store",
+      });
+      const info = await response.json();
+      if (!/^\d+\.\d+\.\d+$/.test(info.version)) throw Error();
+      const base = "Dakoku-v" + info.version,
+        name = base + ".exe";
+      get("file").textContent = name;
+      get("version").textContent = "v" + info.version;
+      get("zip").href = "/" + base + ".zip";
+      get("zip").download = base + ".zip";
+      get("zip").hidden = false;
+      if (!window.showSaveFilePicker) {
+        save.hidden = true;
+        statusBox.textContent =
+          "请用 Edge 或 Chrome 打开此页，或下载下方 ZIP 并解压。";
+        return;
+      }
+      save.textContent = "选择保存位置并保存 " + name;
+      save.disabled = false;
+      save.onclick = async () => {
+        save.disabled = true;
+        try {
+          const file = await window.showSaveFilePicker({
+            id: "dakoku",
+            suggestedName: name,
+          });
+          if (file.name !== name) {
+            statusBox.textContent = "请保留原文件名，以便区分不同版本。";
+            return;
+          }
+          if ((await file.getFile()).size > 0) {
+            statusBox.textContent =
+              "文件已存在，未覆盖。请确认版本或换一个文件夹。";
+            return;
+          }
+          statusBox.textContent = "正在下载并校验文件…";
+          const r = await fetch("/" + name, { cache: "no-store" });
+          if (!r.ok) throw Error();
+          const data = await r.arrayBuffer();
+          const hash = Array.from(
+            new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
+            (n) => n.toString(16).padStart(2, "0"),
+          ).join("");
+          if (hash !== info.exe) {
+            statusBox.textContent = "校验失败，请刷新页面重试。";
+            return;
+          }
+          const writer = await file.createWritable();
+          await writer.write(data);
+          await writer.close();
+          statusBox.textContent = "已保存 " + name + "，请双击运行。";
+        } catch (e) {
+          statusBox.textContent =
+            e.name === "AbortError"
+              ? "保存未完成。"
+              : "无法直接保存。请检查浏览器权限和公司安全设置。";
+        } finally {
+          save.disabled = false;
+        }
+      };
+    }
+    start().catch(() => {
+      statusBox.textContent = "暂时无法取得版本信息，请稍后刷新。";
+      save.hidden = true;
+    });
+  </script>
+</html>

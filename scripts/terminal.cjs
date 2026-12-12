@@ -1,6 +1,8 @@
+const version = "v" + require("fs").readFileSync("reader/VERSION", "utf8").trim();
 const fs = require("fs");
 const js = require("esbuild").buildSync({
   entryPoints: ["reader/terminal.jsx"],
+  define: { DAKOKU_VERSION: JSON.stringify(version) },
   bundle: true,
   write: false,
   jsx: "automatic",
@@ -9,7 +11,7 @@ const js = require("esbuild").buildSync({
 }).outputFiles[0].text;
 fs.writeFileSync(
   "reader/terminal.html",
-  `<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dakoku | RC-S300</title><style>
+  `<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dakoku ${version} | RC-S300</title><style>
 ${fs.readFileSync("app/style.css", "utf8")}
 .prompt{background:#e4f6f0;color:#075b50;border-radius:14px;font-size:clamp(20px,2vw,28px);font-weight:bold;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:22px;margin-top:24px;overflow-wrap:anywhere}
 .prompt button{background:white;font-size:20px;border-radius:8px;padding:10px 20px}

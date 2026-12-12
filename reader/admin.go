@@ -20,7 +20,11 @@ type adminAccess struct {
 	expires, blocked time.Time
 	failures         int
 }
-type event struct{ Time, Action string }
+type event struct {
+	Time, Action    string
+	Index, Revision int
+	History         []Correction
+}
 type employee struct {
 	Name, State, Last string
 	Events            []event
@@ -44,7 +48,11 @@ func summary(d Data, day string, now time.Time) report {
 		out.People = append(out.People, e)
 	}
 	sort.Slice(out.People, func(i, j int) bool { return out.People[i].Name < out.People[j].Name })
-	for _, p := range d.Records {
+	history := map[int][]Correction{}
+	for _, c := range d.Corrections {
+		history[c.Index] = append(history[c.Index], c)
+	}
+	for i, p := range d.Records {
 		e := index[p.Key]
 		if e == nil || p.Action < 0 || p.Action >= len(labels) {
 			continue
@@ -55,7 +63,7 @@ func summary(d Data, day string, now time.Time) report {
 			continue
 		}
 		if date == day {
-			e.Events = append(e.Events, event{at.Format(time.TimeOnly), labels[p.Action]})
+			e.Events = append(e.Events, event{at.Format(time.TimeOnly), labels[p.Action], i, len(d.Corrections), history[i]})
 		}
 		if date < day && p.Action == 1 {
 			e.State = "未打刻"
@@ -71,7 +79,10 @@ func summary(d Data, day string, now time.Time) report {
 var pinPattern = regexp.MustCompile("^[0-9]{6}$")
 
 func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Op, Pin, Token, Day string }
+	var q struct {
+		Op, Pin, Token, Day string
+		Edit
+	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q) != nil {
 		http.Error(w, "invalid", 400)
 		return
@@ -153,6 +164,14 @@ func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
 		reply.Encode(true)
 		return
 	}
+	if q.Op == "correct" {
+		if err := t.correct(q.Edit, now); err != nil {
+			fail(400, err.Error())
+			return
+		}
+		reply.Encode(true)
+		return
+	}
 	if q.Op != "report" {
 		fail(400, "invalid")
 		return
@@ -164,7 +183,7 @@ func (t *Terminal) adminRequest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	t.mu.Lock()
-	data := t.data // process replaces Names on registration and only appends records.
+	data := t.data // Updates never mutate existing entries in a published snapshot.
 	t.mu.Unlock()
 	reply.Encode(summary(data, q.Day, now))
 }

@@ -11,11 +11,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
 //go:embed terminal.html
 var page []byte
+
+//go:embed VERSION
+var version string
 
 func main() {
 	if err := serve(); err != nil {
@@ -51,7 +55,7 @@ func serve() error {
 		return
 	}
 	url := "http://" + host + "/"
-	fmt.Println("Dakoku 試用版 / 请保留此窗口。浏览器未自动打开时请访问", url)
+	fmt.Println("Dakoku v"+strings.TrimSpace(version)+" 試用版 / 请保留此窗口。浏览器未自动打开时请访问", url)
 	fmt.Println("保存先:", path)
 	cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "explorer.exe"), url)
 	if cmd.Start() == nil {

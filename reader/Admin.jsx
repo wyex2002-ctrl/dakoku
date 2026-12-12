@@ -23,7 +23,118 @@ async function api(body) {
 }
 const states = ["勤務中", "休憩中", "退勤済み", "未打刻"];
 const icons = [ClockCheck, Coffee, LogOut, Clock3];
+const formatJST = (value) =>
+  new Date(Date.parse(value) + 9 * 3600000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
+function Editor({ record, session, cancel, saved }) {
+  const dialog = React.useRef(null);
+  const [error, show] = useState(""),
+    [busy, wait] = useState(false);
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  async function submit(e) {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    wait(true);
+    try {
+      await api({
+        Op: "correct",
+        Token: session,
+        Index: record.Index,
+        Revision: record.Revision,
+        ...values,
+      });
+      saved(values.Date);
+    } catch (err) {
+      show(err.status ? err.message : "通信エラー。修正履歴を確認してください");
+      wait(false);
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="editor"
+      aria-labelledby="edit-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) cancel();
+      }}
+    >
+      <h2 id="edit-title">打刻時刻の修正</h2>
+      <h3>
+        {record.Name} さん　{record.Action}
+      </h3>
+      <div className="prior">
+        修正前　{record.Day}　{record.Time}
+      </div>
+      <form onSubmit={submit}>
+        <div className="fields">
+          <label>
+            日付
+            <input
+              name="Date"
+              type="date"
+              max={record.Today}
+              defaultValue={record.Day}
+              required
+            />
+          </label>
+          <label>
+            時刻（日本時間）
+            <input
+              name="Time"
+              type="time"
+              step="1"
+              required
+              defaultValue={record.Time}
+            />
+          </label>
+        </div>
+        <label>
+          修正理由（必須）
+          <input
+            name="Reason"
+            required
+            maxLength={100}
+            placeholder="例：出勤時刻の訂正"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <div className="fields">
+          <button type="button" disabled={busy} onClick={cancel}>
+            キャンセル
+          </button>
+          <button className="touch" disabled={busy}>
+            修正を保存
+          </button>
+        </div>
+      </form>
+      {record.History?.length > 0 && (
+        <section>
+          <h3>修正履歴</h3>
+          {record.History.slice()
+            .reverse()
+            .map((c, i) => (
+              <div key={i} className="prior">
+                {formatJST(c.Before)} → {formatJST(c.After)}
+                <br />
+                {c.Reason}
+                <br />
+                <small>管理者 ・ {formatJST(c.Changed)}</small>
+              </div>
+            ))}
+        </section>
+      )}
+    </dialog>
+  );
+}
+
 export default function Admin({ close }) {
+  const [editing, edit] = useState(null),
+    [message, notify] = useState("");
   const [setup, setSetup] = useState(null),
     [session, login] = useState(""),
     [error, alert] = useState(""),
@@ -51,7 +162,7 @@ export default function Admin({ close }) {
     };
   }, [session]);
   useEffect(() => {
-    if (!session) return;
+    if (!session || editing) return;
     let live = true,
       timer;
     async function load() {
@@ -79,7 +190,7 @@ export default function Admin({ close }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [day, version, session]);
+  }, [day, version, session, editing]);
   async function auth(e) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -99,6 +210,12 @@ export default function Admin({ close }) {
       wait(false);
     }
   }
+  useEffect(() => {
+    if (message) {
+      const timer = setTimeout(() => notify(""), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [message]);
   const people = report?.People ?? [];
   const change = (value) => {
     date(value);
@@ -167,6 +284,23 @@ export default function Admin({ close }) {
         </section>
       ) : (
         <div className="overview">
+          {editing && (
+            <Editor
+              record={editing}
+              session={session}
+              cancel={() => edit(null)}
+              saved={(newDay) => {
+                edit(null);
+                change(newDay);
+                notify("打刻時刻を修正しました");
+              }}
+            />
+          )}
+          {message && (
+            <div role="status" className="saved">
+              {message}
+            </div>
+          )}
           <div className="bar">
             <h1>勤務状況</h1>
             <button onClick={() => change("")}>今日</button>
@@ -233,10 +367,27 @@ export default function Admin({ close }) {
                       </b>
                       <div className="events">
                         {p.Events.length
-                          ? p.Events.map((ev, i) => (
-                              <span key={i}>
-                                {ev.Action} <time>{ev.Time}</time>
-                              </span>
+                          ? p.Events.map((ev) => (
+                              <button
+                                key={ev.Index}
+                                onClick={() => {
+                                  notify("");
+                                  edit({
+                                    ...ev,
+                                    Name: p.Name,
+                                    Day: report.Day,
+                                    Today: report.Today,
+                                  });
+                                }}
+                              >
+                                {ev.Action}
+                                <time>{ev.Time}</time>
+                                <b>
+                                  {ev.History?.length
+                                    ? "修正済み・履歴"
+                                    : "修正"}
+                                </b>
+                              </button>
                             ))
                           : "この日の打刻はありません"}
                       </div>

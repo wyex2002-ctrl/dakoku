@@ -98,7 +98,7 @@ function Terminal() {
           <ClockCheck />
           Dakoku
         </div>
-        <span className="mode">RC-S300 試用版</span>
+        <span className="mode">RC-S300 試用版 {DAKOKU_VERSION}</span>
         <button
           disabled={busy !== null}
           onClick={() => {

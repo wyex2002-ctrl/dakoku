@@ -15,3 +15,7 @@ next-env.d.ts
 
 /public/Dakoku-Admin.zip
 /public/Dakoku-Admin.png
+/public/Dakoku-v*.zip
+
+/public/Dakoku-v*.exe
+/public/dakoku-release.json

@@ -21,9 +21,10 @@ type Punch struct {
 	At     time.Time
 }
 type Data struct {
-	Salt    []byte
-	Names   map[string]string
-	Records []Punch
+	Salt        []byte
+	Names       map[string]string
+	Records     []Punch
+	Corrections []Correction `json:",omitempty"`
 }
 type Terminal struct {
 	mu         sync.Mutex
